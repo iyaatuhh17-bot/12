@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Gesture AI</title>
+  <style>
+    body {
+      margin:0;
+      background:black;
+      color:#00ffcc;
+      font-family:monospace;
+    }
+
+    video, canvas {
+      position:absolute;
+      width:100%;
+      height:100%;
+    }
+
+    .hud {
+      position:absolute;
+      top:20px;
+      left:20px;
+      border:2px solid #00ffcc;
+      padding:5px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="hud">TARGET LOCKED</div>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let last = 0;
+
+// buka app (akan dipakai di APK nanti)
+function openWA(){
+  window.location.href="intent://send#Intent;scheme=smsto;package=com.whatsapp;end";
+}
+
+function openIG(){
+  window.location.href="intent://instagram.com/#Intent;package=com.instagram.android;scheme=https;end";
+}
+
+// setup AI
+const hands = new Hands({
+  locateFile: file =>
+    `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+});
+
+hands.setOptions({
+  maxNumHands:1,
+  minDetectionConfidence:0.7,
+  minTrackingConfidence:0.7
+});
+
+hands.onResults(res=>{
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(res.multiHandLandmarks.length>0){
+    const lm = res.multiHandLandmarks[0];
+
+    // gambar titik
+    lm.forEach(p=>{
+      ctx.beginPath();
+      ctx.arc(p.x*canvas.width,p.y*canvas.height,5,0,2*Math.PI);
+      ctx.fillStyle="#00ffcc";
+      ctx.fill();
+    });
+
+    detect(lm);
+  }
+});
+
+// kamera
+const cam = new Camera(video,{
+  onFrame: async()=>{
+    await hands.send({image:video});
+  }
+});
+cam.start();
+
+// gesture
+function detect(lm){
+  const now = Date.now();
+  if(now-last<3000) return;
+
+  const index = lm[8].y < lm[6].y;
+  const middle = lm[12].y < lm[10].y;
+  const thumb = lm[4].y < lm[3].y;
+
+  // ✌️ Instagram
+  if(index && middle){
+    openIG();
+    last = now;
+  }
+
+  // 👍 WhatsApp
+  if(thumb){
+    openWA();
+    last = now;
+  }
+}
+</script>
+
+</body>
+</html>
